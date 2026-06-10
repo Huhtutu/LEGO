@@ -57,12 +57,3 @@ npm run preview
 - `src/utils/imageProcessing.js`：图片转像素积木处理逻辑。
 - `src/utils/modelFactory.js`：3D/STL 模型生成逻辑。
 
-## Codex 宠物资产说明
-
-Codex 桌面宠物资产不属于当前项目源码，应放在全局 Codex 配置目录：
-
-```text
-C:\Users\gjq17\.codex\pets
-```
-
-本项目已在 `.gitignore` 中忽略 `marmalade-pet-run/`、`hajimi-pet.json` 和 `hajimi-spritesheet.webp`，避免后续再次误提交到项目仓库。
