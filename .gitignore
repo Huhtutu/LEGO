@@ -6,3 +6,8 @@ vite-err.log
 
 .DS_Store
 Thumbs.db
+
+# Codex desktop pet assets belong in the global Codex config directory.
+marmalade-pet-run/
+hajimi-pet.json
+hajimi-spritesheet.webp
