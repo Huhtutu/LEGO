@@ -1,0 +1,9 @@
+{
+  "ok": true,
+  "run_dir": "F:\\codex_space\\demo\\marmalade-pet-run",
+  "spritesheet": "F:\\codex_space\\demo\\marmalade-pet-run\\final\\spritesheet.webp",
+  "validation": "F:\\codex_space\\demo\\marmalade-pet-run\\final\\validation.json",
+  "contact_sheet": "F:\\codex_space\\demo\\marmalade-pet-run\\qa\\contact-sheet.png",
+  "review": "F:\\codex_space\\demo\\marmalade-pet-run\\qa\\review.json",
+  "package": "C:\\Users\\gjq17\\.codex\\pets\\marmalade"
+}
