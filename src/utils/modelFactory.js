@@ -12,7 +12,9 @@ import {
   Object3D,
   SphereGeometry,
 } from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { getPartAssetMeta } from './partAssets.js';
 
 const STUD_RADIUS = 0.31;
 const BRICK_GAP = 0.04;
@@ -25,31 +27,91 @@ const BRICK_LAYER_HEIGHT = BRICK_BODY_HEIGHT + BRICK_STUD_HEIGHT;
 const RENDER_STYLE_CLASSIC = 'classic';
 const RENDER_STYLE_REALISTIC = 'realistic';
 
+function getDefaultPartId(brick) {
+  if (brick.partId) return brick.partId;
+  if (brick.shape === 'wheel') return 'wheel';
+  if (brick.shape === 'canopy') return 'canopy';
+  if (brick.shape === 'glass') return 'glass';
+  if (brick.shape === 'grille') return 'grille';
+  if (brick.shape === 'cone') return 'cone';
+  if (brick.shape === 'petal') return 'petal';
+  if (brick.shape === 'leaf') return 'leaf';
+  if (brick.shape === 'barX' || brick.shape === 'barY' || brick.shape === 'barZ') return 'bar';
+  if (brick.shape === 'slope') return 'slope';
+  if (brick.shape === 'tile') return 'tile';
+  return `brick-${brick.w || 1}x${brick.d || 1}`;
+}
+
+function getMaterialKind(color, options = {}) {
+  if (options.transparent) return 'transparent';
+  const normalized = String(color).toLowerCase();
+  if (normalized === '#161616' || normalized === '#05131d') return 'rubber';
+  if (normalized === '#a0a5a9' || normalized === '#6c6e68') return 'metallicPlastic';
+  return 'plastic';
+}
+
 function createSurfaceMaterial(color, renderStyle = RENDER_STYLE_CLASSIC, options = {}) {
+  const materialKind = options.kind || getMaterialKind(color, options);
+
   if (options.transparent) {
     return new MeshPhysicalMaterial({
       color,
       transparent: true,
       opacity: options.opacity ?? 0.58,
-      roughness: 0.18,
+      roughness: 0.08,
       metalness: 0,
-      transmission: 0.18,
-      clearcoat: 0.8,
-      clearcoatRoughness: 0.18,
+      transmission: 0.36,
+      thickness: 0.35,
+      ior: 1.48,
+      clearcoat: 1,
+      clearcoatRoughness: 0.04,
+      envMapIntensity: 1.8,
     });
   }
 
   if (renderStyle === RENDER_STYLE_REALISTIC) {
+    if (materialKind === 'rubber') {
+      return new MeshPhysicalMaterial({
+        color,
+        roughness: 0.82,
+        metalness: 0,
+        clearcoat: 0.08,
+        clearcoatRoughness: 0.8,
+        envMapIntensity: 0.42,
+      });
+    }
+
+    if (materialKind === 'metallicPlastic') {
+      return new MeshPhysicalMaterial({
+        color,
+        roughness: 0.36,
+        metalness: 0.12,
+        clearcoat: 0.48,
+        clearcoatRoughness: 0.34,
+        envMapIntensity: 1.15,
+      });
+    }
+
     return new MeshPhysicalMaterial({
       color,
-      roughness: 0.48,
+      roughness: 0.3,
       metalness: 0.02,
-      clearcoat: 0.38,
-      clearcoatRoughness: 0.62,
+      clearcoat: 0.74,
+      clearcoatRoughness: 0.2,
+      sheen: 0.08,
+      envMapIntensity: 1.25,
     });
   }
 
   return new MeshLambertMaterial({ color });
+}
+
+function createBrickBoxGeometry(width, height, depth, renderStyle = RENDER_STYLE_CLASSIC, radius = 0.055) {
+  if (renderStyle !== RENDER_STYLE_REALISTIC) {
+    return new BoxGeometry(width, height, depth);
+  }
+  const safeRadius = Math.min(radius, width * 0.18, height * 0.28, depth * 0.18);
+  return new RoundedBoxGeometry(width, height, depth, 3, safeRadius);
 }
 
 function addShadow(mesh) {
@@ -126,7 +188,7 @@ export function createPixelLegoModel(pixels, { baseHeight, studHeight, renderSty
   const half = size / 2;
   const materials = new Map();
   const base = addShadow(new Mesh(
-    new BoxGeometry(size + 0.2, baseHeight, size + 0.2),
+    createBrickBoxGeometry(size + 0.2, baseHeight, size + 0.2, renderStyle, 0.09),
     createSurfaceMaterial(renderStyle === RENDER_STYLE_REALISTIC ? '#e4e6e2' : '#d8dbd6', renderStyle),
   ));
   base.position.y = baseHeight / 2;
@@ -137,10 +199,12 @@ export function createPixelLegoModel(pixels, { baseHeight, studHeight, renderSty
       const hex = pixels[row][col];
       const material = getStyledMaterial(materials, hex, renderStyle);
       const block = addShadow(new Mesh(
-        new BoxGeometry(
+        createBrickBoxGeometry(
           LEGO_UNIT - (renderStyle === RENDER_STYLE_REALISTIC ? BRICK_GAP * 0.45 : BRICK_GAP),
           PIXEL_BLOCK_HEIGHT,
           LEGO_UNIT - (renderStyle === RENDER_STYLE_REALISTIC ? BRICK_GAP * 0.45 : BRICK_GAP),
+          renderStyle,
+          0.045,
         ),
         material,
       ));
@@ -199,6 +263,12 @@ function addWheelPart(group, brick, yOffset, renderStyle) {
   rim.rotation.x = Math.PI / 2;
   container.add(rim);
 
+  if (renderStyle === RENDER_STYLE_REALISTIC) {
+    const hub = addShadow(new Mesh(new CylinderGeometry(radius * 0.24, radius * 0.24, thickness + 0.07, 32), rimMaterial));
+    hub.rotation.x = Math.PI / 2;
+    container.add(hub);
+  }
+
   for (let index = 0; index < 10; index += 1) {
     const spoke = addShadow(new Mesh(new BoxGeometry(radius * 0.76, 0.045, 0.045), rimMaterial));
     spoke.rotation.y = (Math.PI / 10) * index;
@@ -214,7 +284,7 @@ function addWheelPart(group, brick, yOffset, renderStyle) {
 function addCanopyPart(group, brick, yOffset, renderStyle) {
   const material = createSurfaceMaterial(brick.color, renderStyle, { transparent: true, opacity: 0.68 });
   const mesh = addShadow(new Mesh(
-    new BoxGeometry((brick.w || 1) - BRICK_GAP, brick.h || 0.7, (brick.d || 1) - BRICK_GAP),
+    createBrickBoxGeometry((brick.w || 1) - BRICK_GAP, brick.h || 0.7, (brick.d || 1) - BRICK_GAP, renderStyle, 0.08),
     material,
   ));
   mesh.position.set(
@@ -231,7 +301,7 @@ function addCanopyPart(group, brick, yOffset, renderStyle) {
 function addGlassPart(group, brick, yOffset, renderStyle) {
   const material = createSurfaceMaterial(brick.color, renderStyle, { transparent: true, opacity: 0.5 });
   const mesh = addShadow(new Mesh(
-    new BoxGeometry((brick.w || 1) - BRICK_GAP, brick.h || 0.22, (brick.d || 1) - BRICK_GAP),
+    createBrickBoxGeometry((brick.w || 1) - BRICK_GAP, brick.h || 0.22, (brick.d || 1) - BRICK_GAP, renderStyle, 0.045),
     material,
   ));
   mesh.position.set(
@@ -253,7 +323,7 @@ function addGrillePart(group, brick, yOffset, renderStyle) {
   for (let index = 0; index < lineCount; index += 1) {
     const z = brick.z + 0.35 + index * ((brick.d || 1) - 0.7) / Math.max(1, lineCount - 1);
     const slat = addShadow(new Mesh(
-      new BoxGeometry((brick.w || 1) - BRICK_GAP, brick.h || 0.18, 0.12),
+      createBrickBoxGeometry((brick.w || 1) - BRICK_GAP, brick.h || 0.18, 0.12, renderStyle, 0.025),
       material,
     ));
     slat.position.set(brick.x + (brick.w || 1) / 2, baseY, z);
@@ -286,7 +356,13 @@ function addDecorPart(group, brick, material, yOffset, renderStyle = RENDER_STYL
     return addGrillePart(group, brick, yOffset, renderStyle);
   }
 
-  if (brick.shape === 'cone') {
+  if (brick.shape === 'petal' || brick.shape === 'leaf') {
+    const geometry = new CylinderGeometry(radius * 0.34, radius * 0.48, height, 24);
+    geometry.scale(brick.w || 1, 1, brick.d || 1);
+    mesh = new Mesh(geometry, material);
+    mesh.rotation.z = brick.shape === 'petal' ? -0.42 : -0.24;
+    mesh.position.set(centerX, layerY + height / 2 + yOffset, centerZ);
+  } else if (brick.shape === 'cone') {
     mesh = new Mesh(new ConeGeometry(radius, height, 18), material);
     mesh.position.set(centerX, layerY + height / 2 + yOffset, centerZ);
   } else if (brick.shape === 'barX') {
@@ -305,14 +381,14 @@ function addDecorPart(group, brick, material, yOffset, renderStyle = RENDER_STYL
     mesh.position.set(centerX, layerY + height / 2 + yOffset, centerZ);
   } else if (brick.shape === 'slope') {
     mesh = new Mesh(
-      new BoxGeometry((brick.w || 1) - BRICK_GAP, height, (brick.d || 1) - BRICK_GAP),
+      createBrickBoxGeometry((brick.w || 1) - BRICK_GAP, height, (brick.d || 1) - BRICK_GAP, renderStyle, 0.055),
       material,
     );
     mesh.position.set(centerX, layerY + height / 2 + yOffset, centerZ);
     mesh.rotation.z = -0.18;
   } else {
     mesh = new Mesh(
-      new BoxGeometry((brick.w || 1) - BRICK_GAP, height, (brick.d || 1) - BRICK_GAP),
+      createBrickBoxGeometry((brick.w || 1) - BRICK_GAP, height, (brick.d || 1) - BRICK_GAP, renderStyle, 0.055),
       material,
     );
     mesh.position.set(centerX, layerY + height / 2 + yOffset, centerZ);
@@ -327,11 +403,14 @@ function addRealisticBrick(group, brick, material, yOffset) {
   const bodyY = brick.y * BRICK_LAYER_HEIGHT + BRICK_BODY_HEIGHT / 2 + yOffset;
   const centerX = brick.x + brick.w / 2;
   const centerZ = brick.z + brick.d / 2;
+  const partId = getDefaultPartId(brick);
 
   const body = addShadow(new Mesh(
-    new BoxGeometry(Math.max(0.2, brick.w - 0.02), BRICK_BODY_HEIGHT, Math.max(0.2, brick.d - 0.02)),
+    createBrickBoxGeometry(Math.max(0.2, brick.w - 0.02), BRICK_BODY_HEIGHT, Math.max(0.2, brick.d - 0.02), RENDER_STYLE_REALISTIC, 0.075),
     material,
   ));
+  body.userData.partId = partId;
+  body.userData.partAsset = getPartAssetMeta(partId);
   body.position.set(centerX, bodyY, centerZ);
   applyRotation(body, brick);
   group.add(body);
@@ -340,7 +419,7 @@ function addRealisticBrick(group, brick, material, yOffset) {
 
   if (brick.shape === 'slope') {
     const slopeCap = addShadow(new Mesh(
-      new BoxGeometry(Math.max(0.2, brick.w - 0.06), 0.12, Math.max(0.2, brick.d - 0.12)),
+      createBrickBoxGeometry(Math.max(0.2, brick.w - 0.06), 0.12, Math.max(0.2, brick.d - 0.12), RENDER_STYLE_REALISTIC, 0.045),
       material,
     ));
     slopeCap.position.set(centerX + brick.w * 0.06, bodyY + BRICK_BODY_HEIGHT * 0.32, centerZ);
@@ -367,9 +446,12 @@ function addRealisticBrick(group, brick, material, yOffset) {
 function addBrick(group, brick, { highlight = false, forExport = false, renderStyle = RENDER_STYLE_CLASSIC } = {}) {
   const yOffset = highlight ? 0.13 : 0;
   const material = createSurfaceMaterial(forExport ? '#d8dbd6' : brick.color, forExport ? RENDER_STYLE_CLASSIC : renderStyle);
+  const partId = getDefaultPartId(brick);
 
   if (brick.shape && brick.shape !== 'brick') {
     const mesh = addDecorPart(group, brick, material, yOffset, renderStyle);
+    mesh.userData.partId = partId;
+    mesh.userData.partAsset = getPartAssetMeta(partId);
     if (highlight && !forExport) {
       if (mesh.geometry) {
         const outline = new LineSegments(
@@ -404,6 +486,8 @@ function addBrick(group, brick, { highlight = false, forExport = false, renderSt
     new BoxGeometry(brick.w - BRICK_GAP, BRICK_BODY_HEIGHT, brick.d - BRICK_GAP),
     material,
   ));
+  body.userData.partId = partId;
+  body.userData.partAsset = getPartAssetMeta(partId);
   body.position.set(centerX, bodyY, centerZ);
   applyRotation(body, brick);
   group.add(body);

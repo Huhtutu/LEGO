@@ -5,6 +5,7 @@ import {
   Blocks,
   Car,
   Cat,
+  Cuboid,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -19,6 +20,7 @@ import {
   PencilRuler,
   RotateCcw,
   SlidersHorizontal,
+  Sparkles,
 } from 'lucide-react';
 import ThreePreview from './components/ThreePreview.jsx';
 import {
@@ -27,6 +29,7 @@ import {
   COLOR_STYLES,
   LEGO_PALETTE,
   SAMPLE_IMAGES,
+  THEME_SERIES,
 } from './data/blueprints.js';
 import { createSampleImage, DEFAULT_GRID, processImage } from './utils/imageProcessing.js';
 import { createBlueprintStlMesh, createPixelStlMesh } from './utils/modelFactory.js';
@@ -37,8 +40,8 @@ const VIEW_PIXEL = 'pixel';
 const VIEW_EDITOR = 'editor';
 
 const RENDER_STYLES = [
-  { id: 'classic', name: '经典乐高', note: '保留颗粒、马赛克和说明书感' },
-  { id: 'realistic', name: '写实拼装', note: '更像产品成品图的塑料质感' },
+  { id: 'classic', name: '快速预览', note: '轻量几何，适合编辑和分步查看' },
+  { id: 'realistic', name: '写实预览', note: 'PBR 塑料、透明件、软阴影和棚拍光感' },
 ];
 
 const navItems = [
@@ -50,9 +53,20 @@ const navItems = [
 const categoryIcons = {
   animal: Cat,
   vehicle: Car,
+  duplo: Cuboid,
   mecha: Blocks,
   plant: Flower2,
+  zodiac: Sparkles,
 };
+
+const featureBlueprintIds = [
+  'peace-lily-inspired',
+  'zodiac-dragon',
+  'zodiac-tiger',
+  'scout-mech',
+  'corvette-stingray',
+  'duplo-bird',
+];
 
 function downloadBlob(content, filename, type) {
   const blob = new Blob([content], { type });
@@ -83,7 +97,11 @@ function getProductMeta(blueprint) {
   }, 0);
   const minutes = Math.max(30, blueprint.steps.length * 18 + Math.round(blueprint.bricks.length * 2.5));
   const age = blueprint.difficulty.includes('专家') ? '14+' : '8+';
-  return { pieces, minutes, age };
+  return {
+    pieces: blueprint.pieceCount || pieces,
+    minutes: blueprint.buildMinutes || minutes,
+    age: blueprint.ageRange || age,
+  };
 }
 
 function groupStepParts(bricks) {
@@ -97,10 +115,116 @@ function groupStepParts(bricks) {
   return [...groups.values()];
 }
 
+function getZodiacGlyph(id) {
+  return ({
+    'zodiac-rat': '鼠',
+    'zodiac-ox': '牛',
+    'zodiac-tiger': '虎',
+    'zodiac-rabbit': '兔',
+    'zodiac-dragon': '龙',
+    'zodiac-snake': '蛇',
+    'zodiac-horse': '马',
+    'zodiac-goat': '羊',
+    'zodiac-monkey': '猴',
+    'zodiac-rooster': '鸡',
+    'zodiac-dog': '狗',
+    'zodiac-pig': '猪',
+  })[id] || '生';
+}
+
+function getZodiacParts(id) {
+  const common = [
+    <span className="zodiac-base" key="base" />,
+    <span className="zodiac-body" key="body" />,
+    <span className="zodiac-head" key="head" />,
+    <span className="zodiac-eye" key="eye" />,
+  ];
+  const variants = {
+    'zodiac-rat': [
+      <span className="zodiac-ear round left" key="ear-left" />,
+      <span className="zodiac-ear round right" key="ear-right" />,
+      <span className="zodiac-tail long" key="tail" />,
+    ],
+    'zodiac-ox': [
+      <span className="zodiac-horn left" key="horn-left" />,
+      <span className="zodiac-horn right" key="horn-right" />,
+      <span className="zodiac-snout wide" key="snout" />,
+    ],
+    'zodiac-tiger': [
+      <span className="zodiac-stripe one" key="stripe-one" />,
+      <span className="zodiac-stripe two" key="stripe-two" />,
+      <span className="zodiac-ear point left" key="ear-left" />,
+      <span className="zodiac-ear point right" key="ear-right" />,
+      <span className="zodiac-tail lifted" key="tail" />,
+    ],
+    'zodiac-rabbit': [
+      <span className="zodiac-long-ear left" key="ear-left" />,
+      <span className="zodiac-long-ear right" key="ear-right" />,
+      <span className="zodiac-tail puff" key="tail" />,
+    ],
+    'zodiac-dragon': [
+      <span className="zodiac-spine one" key="spine-one" />,
+      <span className="zodiac-spine two" key="spine-two" />,
+      <span className="zodiac-spine three" key="spine-three" />,
+      <span className="zodiac-whisker" key="whisker" />,
+      <span className="zodiac-tail wave" key="tail" />,
+    ],
+    'zodiac-snake': [
+      <span className="zodiac-coil one" key="coil-one" />,
+      <span className="zodiac-coil two" key="coil-two" />,
+      <span className="zodiac-tongue" key="tongue" />,
+    ],
+    'zodiac-horse': [
+      <span className="zodiac-mane" key="mane" />,
+      <span className="zodiac-tail lifted" key="tail" />,
+      <span className="zodiac-leg long left" key="leg-left" />,
+      <span className="zodiac-leg long right" key="leg-right" />,
+    ],
+    'zodiac-goat': [
+      <span className="zodiac-horn curl left" key="horn-left" />,
+      <span className="zodiac-horn curl right" key="horn-right" />,
+      <span className="zodiac-beard" key="beard" />,
+    ],
+    'zodiac-monkey': [
+      <span className="zodiac-face-patch" key="face" />,
+      <span className="zodiac-ear round left" key="ear-left" />,
+      <span className="zodiac-tail curl" key="tail" />,
+    ],
+    'zodiac-rooster': [
+      <span className="zodiac-comb" key="comb" />,
+      <span className="zodiac-beak" key="beak" />,
+      <span className="zodiac-tail feathers" key="tail" />,
+    ],
+    'zodiac-dog': [
+      <span className="zodiac-ear drop left" key="ear-left" />,
+      <span className="zodiac-ear drop right" key="ear-right" />,
+      <span className="zodiac-tail lifted" key="tail" />,
+      <span className="zodiac-snout" key="snout" />,
+    ],
+    'zodiac-pig': [
+      <span className="zodiac-ear point left" key="ear-left" />,
+      <span className="zodiac-ear point right" key="ear-right" />,
+      <span className="zodiac-snout round" key="snout" />,
+      <span className="zodiac-tail curl" key="tail" />,
+    ],
+  };
+
+  return [...common, ...(variants[id] || [])];
+}
+
 function MiniProductArt({ blueprint }) {
+  if (blueprint.image) {
+    return (
+      <div className={`product-photo-art ${blueprint.heroTone || blueprint.category}`}>
+        <img src={blueprint.image} alt={blueprint.name} />
+      </div>
+    );
+  }
+
   const category = blueprint.category;
   return (
-    <div className={`mini-product-art ${category}`}>
+    <div className={`mini-product-art ${category} ${blueprint.heroTone || ''}`}>
+      <span className="art-plate" />
       <span className="art-shadow" />
       {category === 'vehicle' && (
         <>
@@ -138,6 +262,23 @@ function MiniProductArt({ blueprint }) {
           <span className="plant-bloom" />
         </>
       )}
+      {category === 'duplo' && (
+        <>
+          <span className={`duplo-block base ${blueprint.heroTone || ''}`} />
+          <span className={`duplo-block roof ${blueprint.heroTone || ''}`} />
+          <span className="duplo-block small left" />
+          <span className="duplo-block small right" />
+          <span className="duplo-dot one" />
+          <span className="duplo-dot two" />
+          <span className="duplo-dot three" />
+        </>
+      )}
+      {category === 'zodiac' && (
+        <>
+          {getZodiacParts(blueprint.id)}
+          <span className="zodiac-glyph">{getZodiacGlyph(blueprint.id)}</span>
+        </>
+      )}
       <span className="art-studs one" />
       <span className="art-studs two" />
       <span className="art-studs three" />
@@ -162,6 +303,7 @@ function ProductCard({ blueprint, onOpen }) {
           <span>{meta.minutes} 分钟</span>
           <span>{blueprint.difficulty}</span>
         </div>
+        {blueprint.sourceUrl && <span className="source-pill">参考套装</span>}
       </div>
     </button>
   );
@@ -230,11 +372,16 @@ function StepPartsPanel({ blueprint, currentStep, colorMap = {} }) {
   );
 }
 
-function CatalogView({ activeCategory, setActiveCategory, onOpenProduct }) {
+function CatalogView({ activeCategory, setActiveCategory, activeSeries, setActiveSeries, onOpenProduct }) {
   const categories = [{ id: 'all', name: '全部' }, ...BLUEPRINT_CATEGORIES];
-  const products = activeCategory === 'all'
-    ? BRICK_BLUEPRINTS
-    : BRICK_BLUEPRINTS.filter((blueprint) => blueprint.category === activeCategory);
+  const products = BRICK_BLUEPRINTS.filter((blueprint) => {
+    const categoryMatches = activeCategory === 'all' || blueprint.category === activeCategory;
+    const seriesMatches = activeSeries === 'all' || blueprint.series === activeSeries;
+    return categoryMatches && seriesMatches;
+  });
+  const featuredBlueprints = featureBlueprintIds
+    .map((id) => BRICK_BLUEPRINTS.find((blueprint) => blueprint.id === id))
+    .filter(Boolean);
 
   return (
     <main className="catalog-page">
@@ -254,7 +401,10 @@ function CatalogView({ activeCategory, setActiveCategory, onOpenProduct }) {
                 key={category.id}
                 type="button"
                 className={activeCategory === category.id ? 'active' : ''}
-                onClick={() => setActiveCategory(category.id)}
+                onClick={() => {
+                  setActiveCategory(category.id);
+                  setActiveSeries('all');
+                }}
               >
                 <Icon size={17} />
                 {category.name}
@@ -266,13 +416,57 @@ function CatalogView({ activeCategory, setActiveCategory, onOpenProduct }) {
 
       <section className="catalog-hero">
         <div>
-          <p>按分类浏览 MOC 产品，进入详情后可切换 3D 或 2D 分步搭建。</p>
-          <h2>从产品详情图到交互式搭建步骤</h2>
+          <p>按分类或主题系列浏览 MOC 图纸，进入详情后可切换 3D 或 2D 分步搭建。</p>
+          <h2>像素风图纸库，直接预览真实积木颗粒</h2>
         </div>
         <div className="hero-metrics">
           <span><strong>{BRICK_BLUEPRINTS.length}</strong> 模型</span>
           <span><strong>{BLUEPRINT_CATEGORIES.length}</strong> 分类</span>
           <span><strong>3D/2D</strong> 步骤</span>
+        </div>
+      </section>
+
+      <section className="series-strip" aria-label="主题系列">
+        <button
+          type="button"
+          className={activeSeries === 'all' ? 'active' : ''}
+          onClick={() => {
+            setActiveSeries('all');
+            setActiveCategory('all');
+          }}
+        >
+          <strong>全部主题</strong>
+          <span>查看完整图纸库</span>
+        </button>
+        {THEME_SERIES.map((series) => (
+          <button
+            key={series.id}
+            type="button"
+            className={activeSeries === series.id ? 'active' : ''}
+            onClick={() => {
+              setActiveSeries(series.id);
+              setActiveCategory('all');
+            }}
+          >
+            <strong>{series.name}</strong>
+            <span>{series.blueprintIds.length} 个模型</span>
+          </button>
+        ))}
+      </section>
+
+      <section className="featured-series" aria-label="精选主题图纸">
+        <div className="section-title">
+          <span>主题精选</span>
+          <h3>先从这些系列模型开始</h3>
+        </div>
+        <div className="featured-grid">
+          {featuredBlueprints.map((blueprint) => (
+            <button key={blueprint.id} type="button" onClick={() => onOpenProduct(blueprint.id)}>
+              <MiniProductArt blueprint={blueprint} />
+              <strong>{blueprint.name}</strong>
+              <span>{getCategoryName(blueprint.category)}</span>
+            </button>
+          ))}
         </div>
       </section>
 
@@ -348,6 +542,11 @@ function ProductDetailView({
             <div><dt>零件数量</dt><dd>{meta.pieces} pcs</dd></div>
           </dl>
           <strong className="share-tag">免费分享作品</strong>
+          {blueprint.sourceUrl && (
+            <a className="source-link" href={blueprint.sourceUrl} target="_blank" rel="noreferrer">
+              查看参考套装
+            </a>
+          )}
         </aside>
       </section>
 
@@ -435,6 +634,7 @@ function ProductDetailView({
 export default function App() {
   const [view, setView] = useState(VIEW_CATALOG);
   const [activeCategory, setActiveCategory] = useState('all');
+  const [activeSeries, setActiveSeries] = useState('all');
   const [selectedBlueprintId, setSelectedBlueprintId] = useState(BRICK_BLUEPRINTS[0].id);
   const [styleId, setStyleId] = useState(COLOR_STYLES[0].id);
   const [renderStyle, setRenderStyle] = useState(RENDER_STYLES[1].id);
@@ -578,6 +778,8 @@ export default function App() {
       <CatalogView
         activeCategory={activeCategory}
         setActiveCategory={setActiveCategory}
+        activeSeries={activeSeries}
+        setActiveSeries={setActiveSeries}
         onOpenProduct={openProduct}
       />
     );
